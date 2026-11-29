@@ -229,4 +229,75 @@ void init_stream(nb::module_& m) {
            then the default stream of the default device is used.
            Default: ``None``.
       )pbdoc");
+  m.def(
+      "set_stream_budget",
+      &mx::set_stream_budget,
+      "stream"_a,
+      "budget_ms"_a,
+      "period_ms"_a,
+      R"pbdoc(
+      Limit the GPU time of a stream.
+
+      The stream can use ``budget_ms`` of GPU time in each window of
+      ``period_ms`` for load balancing between different streams. If the
+      stream exhausts budget, thread will sleep until budget refreshes.
+
+      .. note::
+
+        This is an experimental API and may change in future versions.
+
+      Args:
+        stream (Stream): The GPU stream to limit.
+        budget_ms (float): The GPU time in each window, in milliseconds. It
+          must not be more than ``period_ms``.
+        period_ms (float): The length of a window, in milliseconds.
+      )pbdoc");
+  m.def(
+      "clear_stream_budget",
+      &mx::clear_stream_budget,
+      "stream"_a,
+      R"pbdoc(
+      Remove the GPU time limit of a stream.
+
+      .. note::
+
+        This is an experimental API and may change in future versions.
+
+      Args:
+        stream (Stream): The GPU stream.
+      )pbdoc");
+  m.def(
+      "reset_stream_budget",
+      &mx::reset_stream_budget,
+      "stream"_a,
+      R"pbdoc(
+      Start a new budget window of a stream now.
+
+      .. note::
+
+        This is an experimental API and may change in future versions.
+
+      Args:
+        stream (Stream): The GPU stream.
+      )pbdoc");
+  m.def(
+      "get_stream_usage",
+      &mx::get_stream_usage,
+      "stream"_a,
+      R"pbdoc(
+      Get the GPU time that a stream has used, in milliseconds.
+
+      The usage is the total time since the stream was made, with or without a
+      budget.
+
+      .. note::
+
+        This is an experimental API and may change in future versions.
+
+      Args:
+        stream (Stream): The GPU stream.
+
+      Returns:
+        float: The GPU time in milliseconds.
+      )pbdoc");
 }

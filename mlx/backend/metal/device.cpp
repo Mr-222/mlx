@@ -18,6 +18,7 @@
 #include "mlx/backend/metal/device.h"
 #include "mlx/backend/metal/event.h"
 #include "mlx/backend/metal/metal.h"
+#include "mlx/backend/metal/stream_budget.h"
 #include "mlx/backend/metal/utils.h"
 #include "mlx/utils.h"
 
@@ -342,7 +343,9 @@ CommandEncoder::CommandEncoder(
     Device& d,
     int index,
     ResidencySets& residency_sets)
-    : device_(d), residency_sets_(residency_sets) {
+    : device_(d),
+      budget_(make_stream_budget(index)),
+      residency_sets_(residency_sets) {
   auto pool = new_scoped_memory_pool();
   queue_ = NS::TransferPtr(device_.mtl_device()->newCommandQueue());
   if (!queue_) {
@@ -562,24 +565,61 @@ void CommandEncoder::wait_event(Event event, uint64_t value) {
   end_encoding();
   buffer_->encodeWait(event.cast<EventImpl>().mtl_event(), value);
   wait_events_.push_back(std::move(event));
+  if (wait_ops_ == 0) {
+    wait_ops_ = buffer_ops_;
+  }
 }
 
 bool CommandEncoder::needs_commit() const {
   auto [max_ops, max_mb] = device_.get_default_max_ops_mb_per_buffer();
   max_ops = env::max_ops_per_buffer(max_ops);
   max_mb = env::max_mb_per_buffer(max_mb);
+  if (budget_ops_ > 0) {
+    max_ops = std::min(max_ops, budget_ops_ - 1);
+  }
   return (buffer_ops_ > max_ops) || ((buffer_sizes_ >> 20) > max_mb);
+}
+
+bool CommandEncoder::check_budget() {
+  if (budget_ops_ == 0) {
+    budget_ops_ = budget_->max_ops();
+  }
+  return budget_ops_ > 0;
+}
+
+void CommandEncoder::wait_for_budget() {
+  budget_ops_ = budget_->wait_for_ops();
 }
 
 void CommandEncoder::commit(std::function<void()> completion) {
   // Metal locks a command buffer's residency at commit time, so attach any
   // sets created since the last commit first.
   residency_sets_.attach_new_sets(queue_.get(), sets_attached_);
+  int ops = buffer_ops_;
+  double reserved = ops > 0 ? budget_->commit(ops) : 0.0;
+  // Measured GPU time is inaccurate if there's a wait event.
+  // There are two situations:
+  // 1. MTLSharedEvent between two encoders
+  // 2. wait event in fast sync mode
+  bool has_waits = (wait_ops_ > 0 && ops > wait_ops_) || fence_wait_;
   buffer_->addCompletedHandler(
       [&error_ = error_,
        wait_events = std::move(wait_events_),
        signal_events = std::move(signal_events_),
+       budget = budget_,
+       ops,
+       reserved,
+       has_waits,
        completion = std::move(completion)](MTL::CommandBuffer* cbuf) mutable {
+        bool failed = cbuf->status() == MTL::CommandBufferStatusError;
+        if (ops > 0) {
+          budget->complete(
+              reserved,
+              ops,
+              cbuf->GPUStartTime(),
+              cbuf->GPUEndTime(),
+              !failed && !has_waits);
+        }
         if (completion) {
           completion();
         }
@@ -592,7 +632,7 @@ void CommandEncoder::commit(std::function<void()> completion) {
         // Set error only when no error happended before, to preserve the
         // earliest error.
         bool has_error = error_.valid();
-        if (!has_error && cbuf->status() == MTL::CommandBufferStatusError) {
+        if (!has_error && failed) {
           error_.set_message(
               std::make_shared<std::string>(fmt::format(
                   "[METAL] Command buffer execution failed: {}.",
@@ -607,7 +647,7 @@ void CommandEncoder::commit(std::function<void()> completion) {
         }
         // Metal won't signal the events for us on error, manually signal them
         // to avoid infinite waiting.
-        if (cbuf->status() == MTL::CommandBufferStatusError) {
+        if (failed) {
           for (auto& [event, value] : signal_events) {
             event.cast<EventImpl>().signal(value);
           }
@@ -617,6 +657,10 @@ void CommandEncoder::commit(std::function<void()> completion) {
   buffer_ = NS::RetainPtr(queue_->commandBufferWithUnretainedReferences());
   buffer_ops_ = 0;
   buffer_sizes_ = 0;
+  budget_ops_ = 0;
+  wait_ops_ = 0;
+  fence_signal_ = false;
+  fence_wait_ = false;
 }
 
 void CommandEncoder::synchronize() {

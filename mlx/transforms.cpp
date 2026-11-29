@@ -302,6 +302,17 @@ array eval_impl(std::vector<array> outputs, bool async) {
       auto stream = arr.primitive().stream();
       open_streams.insert(stream);
 
+      if (stream.device == Device::gpu && !gpu::check_budget(stream)) {
+        // Committed work can wait on a signal in an open command buffer.
+        // Commit buffers with a signal before the wait.
+        for (auto& s : open_streams) {
+          if (s.device == Device::gpu && gpu::has_pending_signal(s)) {
+            gpu::finalize(s);
+          }
+        }
+        gpu::wait_for_budget(stream);
+      }
+
       if (async) {
         // Lookup corresponding event
         auto e = events.find(stream.index);
