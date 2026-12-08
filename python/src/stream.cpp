@@ -242,6 +242,18 @@ void init_stream(nb::module_& m) {
       ``period_ms`` for load balancing between different streams. If the
       stream exhausts budget, thread will sleep until budget refreshes.
 
+      While the thread sleeps, :func:`eval` and :func:`async_eval` do not
+      return, and work on other streams in the same thread also waits,
+      including streams that don't have a limit. To keep other work running,
+      use a separate thread for each stream that has a budget. A budget of 0
+      pauses the stream until a different thread changes or clears the budget.
+
+      If a stream waits on other streams more than once per command buffer,
+      its GPU time becomes just an estimate. Because this estimate can be
+      significantly lower than the actual time, the system may not enforce
+      the budget limit strictly enough, and the stream usage may end up exceeding
+      its budget limit.
+
       .. note::
 
         This is an experimental API and may change in future versions.
@@ -288,7 +300,8 @@ void init_stream(nb::module_& m) {
       Get the GPU time that a stream has used, in milliseconds.
 
       The usage is the total time since the stream was made, with or without a
-      budget.
+      budget. The usage is updated after the GPU finishes the work, so it can
+      be lower than the real value just after :func:`eval` returns.
 
       .. note::
 
