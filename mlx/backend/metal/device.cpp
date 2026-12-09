@@ -659,7 +659,6 @@ void CommandEncoder::commit(std::function<void()> completion) {
   buffer_sizes_ = 0;
   budget_ops_ = 0;
   wait_ops_ = 0;
-  fence_signal_ = false;
   fence_wait_ = false;
 }
 

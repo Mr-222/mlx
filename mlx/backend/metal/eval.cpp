@@ -120,8 +120,4 @@ void wait_for_budget(Stream s) {
   metal::get_command_encoder(s).wait_for_budget();
 }
 
-bool has_pending_signal(Stream s) {
-  return metal::get_command_encoder(s).has_pending_signal();
-}
-
 } // namespace mlx::core::gpu

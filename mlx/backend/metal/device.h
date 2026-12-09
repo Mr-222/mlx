@@ -112,13 +112,6 @@ class MLX_API CommandEncoder {
   // Return false if the stream must wait for its budget before the next op.
   bool check_budget();
   void wait_for_budget();
-  bool has_pending_signal() const {
-    return !signal_events_.empty() || fence_signal_;
-  }
-  // The open command buffer has a fence update in fast sync mode.
-  void mark_fence_signal() {
-    fence_signal_ = true;
-  }
   // The open command buffer has a fence wait in fast sync mode.
   void mark_fence_wait() {
     fence_wait_ = true;
@@ -145,7 +138,6 @@ class MLX_API CommandEncoder {
   int budget_ops_{0};
   // Number of ops before the wait event.
   int wait_ops_{0};
-  bool fence_signal_{false};
   bool fence_wait_{false};
 
   // The residency set and how many of its sets this queue has attached.

@@ -303,10 +303,10 @@ array eval_impl(std::vector<array> outputs, bool async) {
       open_streams.insert(stream);
 
       if (stream.device == Device::gpu && !gpu::check_budget(stream)) {
-        // Committed work can wait on a signal in an open command buffer.
-        // Commit buffers with a signal before the wait.
+        // Committed work can wait on a signal in an open command buffer, so
+        // commit all open GPU buffers before the wait.
         for (auto& s : open_streams) {
-          if (s.device == Device::gpu && gpu::has_pending_signal(s)) {
+          if (s.device == Device::gpu) {
             gpu::finalize(s);
           }
         }

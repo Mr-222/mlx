@@ -26,7 +26,5 @@ double get_stream_usage(Stream s);
 // Return false if the stream must wait for its budget before the next op.
 bool check_budget(Stream s);
 void wait_for_budget(Stream s);
-// Return true if open command buffer of the stream has a signal.
-bool has_pending_signal(Stream s);
 
 } // namespace mlx::core::gpu

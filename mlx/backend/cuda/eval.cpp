@@ -140,8 +140,4 @@ bool check_budget(Stream) {
 
 void wait_for_budget(Stream) {}
 
-bool has_pending_signal(Stream) {
-  return false;
-}
-
 } // namespace mlx::core::gpu

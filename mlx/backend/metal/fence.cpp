@@ -131,7 +131,6 @@ uint32_t Fence::update(Stream stream, const array& x, bool cross_device) {
   compute_encoder.set_buffer(f.buffer(), 0);
   compute_encoder.set_bytes(f.count, 1);
   compute_encoder.dispatch_threads(kernel_dims, kernel_dims);
-  compute_encoder.mark_fence_signal();
 
   compute_encoder.get_command_buffer()->addCompletedHandler(
       [fence_ = fence_](MTL::CommandBuffer* cbuf) {});

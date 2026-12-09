@@ -62,9 +62,4 @@ void wait_for_budget(Stream) {
       "[gpu::wait_for_budget] GPU backend is not available");
 }
 
-bool has_pending_signal(Stream) {
-  throw std::runtime_error(
-      "[gpu::has_pending_signal] GPU backend is not available");
-}
-
 } // namespace mlx::core::gpu
