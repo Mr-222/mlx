@@ -9,23 +9,21 @@
 #include <memory>
 #include <mutex>
 
-#include "mlx/api.h"
-
 namespace mlx::core::metal {
 
-class MLX_API StreamBudget {
+class StreamBudget {
   using Clock = std::chrono::steady_clock;
 
  public:
   ~StreamBudget();
 
-  void set(double budget, double period, Clock::time_point now = Clock::now());
+  void set(double budget, double period);
   void clear();
-  void reset(Clock::time_point now = Clock::now());
+  void reset();
   double usage();
 
   // Max ops in a new command buffer. 0 means wait.
-  int max_ops(Clock::time_point now = Clock::now());
+  int max_ops();
   // Wait until a new command buffer can start and return its max ops.
   int wait_for_ops();
 
@@ -79,9 +77,9 @@ class MLX_API StreamBudget {
   int samples_{0};
 };
 
-MLX_API std::shared_ptr<StreamBudget> make_stream_budget(int index);
-MLX_API std::shared_ptr<StreamBudget> get_stream_budget(int index);
+std::shared_ptr<StreamBudget> make_stream_budget(int index);
+std::shared_ptr<StreamBudget> get_stream_budget(int index);
 // Return true if a stream has a budget.
-MLX_API bool any_stream_budget();
+bool any_stream_budget();
 
 } // namespace mlx::core::metal

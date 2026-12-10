@@ -34,7 +34,7 @@ StreamBudget::~StreamBudget() {
   }
 }
 
-void StreamBudget::set(double budget, double period, Clock::time_point now) {
+void StreamBudget::set(double budget, double period) {
   std::lock_guard lk(mtx_);
   if (!limited_.exchange(true)) {
     n_limited++;
@@ -42,7 +42,7 @@ void StreamBudget::set(double budget, double period, Clock::time_point now) {
   budget_ = budget;
   period_ = period;
   used_ = 0.0;
-  window_start_ = now;
+  window_start_ = Clock::now();
   window_buffers_ = 0;
   cv_.notify_all();
 }
@@ -56,11 +56,12 @@ void StreamBudget::clear() {
   cv_.notify_all();
 }
 
-void StreamBudget::reset(Clock::time_point now) {
+void StreamBudget::reset() {
   std::lock_guard lk(mtx_);
   if (!limited_) {
     return;
   }
+  auto now = Clock::now();
   end_windows(now);
   used_ = std::max(used_ - budget_, 0.0);
   window_start_ = now;
@@ -116,12 +117,12 @@ int StreamBudget::max_ops_locked(Clock::time_point now) {
   return 0;
 }
 
-int StreamBudget::max_ops(Clock::time_point now) {
+int StreamBudget::max_ops() {
   if (!limited_) {
     return kNoLimit;
   }
   std::lock_guard lk(mtx_);
-  return max_ops_locked(now);
+  return max_ops_locked(Clock::now());
 }
 
 int StreamBudget::wait_for_ops() {
